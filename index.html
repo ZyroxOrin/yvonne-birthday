@@ -1,1 +1,371 @@
-PLACEHOLDER_FULL_HTML_CONTENT_HERE
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Happy Birthday Yvonne</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  background: #0a0a12;
+  overflow: hidden;
+  font-family: Georgia, serif;
+  color: #ffd700;
+  height: 100vh;
+  width: 100vw;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: manipulation;
+}
+#scene {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.envelope {
+  width: 240px;
+  height: 160px;
+  background: linear-gradient(135deg, #d4af37, #b8860b);
+  position: relative;
+  cursor: pointer;
+  box-shadow: 0 10px 40px rgba(212, 175, 55, 0.4);
+  border-radius: 6px;
+  perspective: 1000px;
+  z-index: 10;
+}
+.flap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 80px;
+  background: linear-gradient(135deg, #f0e68c, #d4af37);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  transform-origin: top center;
+  transition: transform 0.9s cubic-bezier(0.4, 0, 0.2, 1);
+  z-index: 2;
+  backface-visibility: hidden;
+}
+.envelope.open .flap {
+  transform: rotateX(180deg);
+}
+.message {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(0.5);
+  font-size: 2rem;
+  text-align: center;
+  opacity: 0;
+  transition: all 1s ease 0.5s;
+  text-shadow: 0 0 20px #ffd700, 0 0 40px #ffaa00;
+  z-index: 1;
+  pointer-events: none;
+  line-height: 1.2;
+}
+.envelope.open .message {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+.cake {
+  display: none;
+  position: relative;
+  width: 220px;
+  height: 200px;
+}
+.cake-body {
+  width: 180px;
+  height: 110px;
+  background: linear-gradient(#ffb6c1, #ff69b4);
+  border-radius: 12px 12px 0 0;
+  margin: 0 auto;
+  position: relative;
+  box-shadow: 0 8px 20px rgba(255, 105, 180, 0.3);
+}
+.candle {
+  position: absolute;
+  width: 14px;
+  height: 55px;
+  background: #fff;
+  bottom: 110px;
+  border-radius: 2px;
+  cursor: pointer;
+}
+.flame {
+  position: absolute;
+  top: -22px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 16px;
+  height: 24px;
+  background: radial-gradient(#ffaa00, #ff4500);
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  animation: flicker 0.15s infinite alternate;
+  filter: drop-shadow(0 0 10px #ffaa00);
+}
+@keyframes flicker {
+  0% { transform: translateX(-50%) scale(1) rotate(-3deg); }
+  100% { transform: translateX(-50%) scale(1.15) rotate(3deg); }
+}
+.smoke {
+  position: absolute;
+  width: 10px;
+  height: 24px;
+  background: rgba(200,200,200,0.7);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+}
+.confetti {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  top: -20px;
+  opacity: 1;
+  border-radius: 2px;
+}
+.start-screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #0a0a12;
+  z-index: 100;
+  text-align: center;
+  padding: 20px;
+}
+.start-screen h1 {
+  font-size: 2.8rem;
+  margin-bottom: 24px;
+  text-shadow: 0 0 20px gold;
+}
+.tap-hint {
+  font-size: 1.3rem;
+  opacity: 0.85;
+  animation: pulse 1.5s infinite;
+}
+@keyframes pulse {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 1; }
+}
+#confetti-container { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 50; }
+</style>
+</head>
+<body>
+<div id="scene">
+  <div class="start-screen" id="start">
+    <h1>✨ For Yvonne ✨</h1>
+    <p class="tap-hint">Tap anywhere to begin</p>
+  </div>
+  <div class="envelope" id="envelope" style="display:none;">
+    <div class="flap"></div>
+    <div class="message">Happy Birthday<br>Yvonne</div>
+  </div>
+  <div class="cake" id="cake"></div>
+</div>
+<div id="confetti-container"></div>
+<script>
+const AudioContext = window.AudioContext || window.webkitAudioContext;
+let audioCtx;
+let started = false;
+let envelopeOpened = false;
+
+function initAudio() {
+  if (!audioCtx) audioCtx = new AudioContext();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+
+function playJollyTone(freq, dur, vol = 0.25) {
+  if (!audioCtx) return;
+  const now = audioCtx.currentTime;
+  const osc1 = audioCtx.createOscillator();
+  const gain1 = audioCtx.createGain();
+  osc1.type = 'sine';
+  osc1.frequency.setValueAtTime(freq, now);
+  gain1.gain.setValueAtTime(0, now);
+  gain1.gain.linearRampToValueAtTime(vol, now + 0.02);
+  gain1.gain.exponentialRampToValueAtTime(0.001, now + dur);
+  osc1.connect(gain1);
+  gain1.connect(audioCtx.destination);
+  osc1.start(now);
+  osc1.stop(now + dur);
+  const osc2 = audioCtx.createOscillator();
+  const gain2 = audioCtx.createGain();
+  osc2.type = 'triangle';
+  osc2.frequency.setValueAtTime(freq * 2, now);
+  gain2.gain.setValueAtTime(0, now);
+  gain2.gain.linearRampToValueAtTime(vol * 0.3, now + 0.02);
+  gain2.gain.exponentialRampToValueAtTime(0.001, now + dur * 0.7);
+  osc2.connect(gain2);
+  gain2.connect(audioCtx.destination);
+  osc2.start(now);
+  osc2.stop(now + dur);
+}
+
+function playSparkle() {
+  if (!audioCtx) return;
+  const notes = [1046, 1318, 1568, 2093];
+  notes.forEach((f, i) => {
+    setTimeout(() => playJollyTone(f, 0.25, 0.12), i * 60);
+  });
+}
+
+function playWhoosh() {
+  if (!audioCtx) return;
+  const now = audioCtx.currentTime;
+  const bufferSize = Math.floor(audioCtx.sampleRate * 0.4);
+  const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) {
+    data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+  }
+  const noise = audioCtx.createBufferSource();
+  noise.buffer = buffer;
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(800, now);
+  filter.frequency.exponentialRampToValueAtTime(200, now + 0.4);
+  const gain = audioCtx.createGain();
+  gain.gain.setValueAtTime(0.25, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+  noise.connect(filter);
+  filter.connect(gain);
+  gain.connect(audioCtx.destination);
+  noise.start(now);
+}
+
+function playHappyChord() {
+  playJollyTone(523, 0.6, 0.2);
+  setTimeout(() => playJollyTone(659, 0.7, 0.18), 80);
+  setTimeout(() => playJollyTone(784, 0.8, 0.15), 160);
+}
+
+function startExperience(e) {
+  if (e) e.preventDefault();
+  if (started) return;
+  started = true;
+  initAudio();
+  playJollyTone(523, 0.5, 0.22);
+  setTimeout(() => playJollyTone(659, 0.6, 0.18), 120);
+  document.getElementById('start').style.display = 'none';
+  document.getElementById('envelope').style.display = 'block';
+  setTimeout(() => playJollyTone(784, 0.4, 0.15), 300);
+}
+
+const startEl = document.getElementById('start');
+startEl.addEventListener('click', startExperience);
+startEl.addEventListener('touchstart', startExperience, {passive: false});
+
+const envelope = document.getElementById('envelope');
+function openEnvelope(e) {
+  if (e) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+  if (envelopeOpened || !started) return;
+  envelopeOpened = true;
+  initAudio();
+  playWhoosh();
+  setTimeout(() => playSparkle(), 150);
+  envelope.classList.add('open');
+  burstConfetti();
+  setTimeout(() => playHappyChord(), 600);
+  setTimeout(showCake, 3800);
+}
+
+envelope.addEventListener('click', openEnvelope);
+envelope.addEventListener('touchstart', openEnvelope, {passive: false});
+
+function burstConfetti() {
+  const container = document.getElementById('confetti-container');
+  const colors = ['#ffd700', '#ff69b4', '#ff4500', '#87ceeb', '#98fb98', '#dda0dd', '#ffd700'];
+  for (let i = 0; i < 100; i++) {
+    const c = document.createElement('div');
+    c.className = 'confetti';
+    c.style.background = colors[Math.floor(Math.random() * colors.length)];
+    c.style.left = Math.random() * 100 + '%';
+    c.style.animation = `fall ${1.8 + Math.random() * 2.2}s linear forwards`;
+    c.style.transform = `rotate(${Math.random() * 360}deg)`;
+    container.appendChild(c);
+    setTimeout(() => c.remove(), 4500);
+  }
+  playSparkle();
+}
+
+const style = document.createElement('style');
+style.textContent = `
+@keyframes fall {
+  0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(110vh) rotate(720deg); opacity: 0; }
+}`;
+document.head.appendChild(style);
+
+function showCake() {
+  document.getElementById('envelope').style.display = 'none';
+  const cake = document.getElementById('cake');
+  cake.style.display = 'block';
+  playHappyChord();
+  createCandles();
+}
+
+function createCandles() {
+  const cake = document.getElementById('cake');
+  const cakeBody = document.createElement('div');
+  cakeBody.className = 'cake-body';
+  cake.appendChild(cakeBody);
+  for (let i = 0; i < 5; i++) {
+    const candle = document.createElement('div');
+    candle.className = 'candle';
+    candle.style.left = (40 + i * 30) + 'px';
+    const flame = document.createElement('div');
+    flame.className = 'flame';
+    candle.appendChild(flame);
+    const blow = (e) => {
+      if (e) e.preventDefault();
+      if (candle.dataset.blown) return;
+      candle.dataset.blown = 'true';
+      flame.style.display = 'none';
+      if (audioCtx) {
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(80, now + 0.2);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.25);
+      }
+      const smoke = document.createElement('div');
+      smoke.className = 'smoke';
+      smoke.style.left = (parseInt(candle.style.left) + 2) + 'px';
+      smoke.style.bottom = '165px';
+      cake.appendChild(smoke);
+      smoke.style.animation = 'rise 1.6s ease-out forwards';
+      setTimeout(() => smoke.remove(), 1600);
+    };
+    candle.addEventListener('click', blow);
+    candle.addEventListener('touchstart', blow, {passive: false});
+    cake.appendChild(candle);
+  }
+}
+
+const riseStyle = document.createElement('style');
+riseStyle.textContent = `
+@keyframes rise {
+  0% { opacity: 0.8; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-90px) scale(1.6); }
+}`;
+document.head.appendChild(riseStyle);
+</script>
+</body>
+</html>
